@@ -187,7 +187,7 @@ public final class Constants
     public static final int ORIGIN_ACTION_MODIFY_ACCOUNT = 2;
     public static final int ORIGIN_ACTION_COMPLETION_ACCOUNT = 3;
 
-    // LUT-33165 : birthplace code mandatory for a birth in France when completing a suspicious identity at account creation
+    // Birthplace code mandatory for a birth in France (LUT-33165, LUT-35631)
     public static final String BIRTHCOUNTRY_CODE_FRANCE = AppPropertiesService.getProperty( "mydashboard.identity.birthcountry.code.france", "99100" );
     public static final String MESSAGE_ERROR_COMPLETE_IDENTITY_BIRTHPLACE_CODE = "module.mydashboard.identity.view_complete_identity.error.birthplaceCode";
     
