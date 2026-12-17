@@ -376,6 +376,13 @@ public class DashboardIdentityService implements IDashBoardIdentityService
             hashErrors.put(Constants.ATTRIBUTE_DB_IDENTITY_BIRTHCOUNTRY_CODE, strValidateBirthCountryCode );
         }
 
+        if ( ( !bOnlyCheckMandatory || dashboardIdentity.getBirthplace( ).isMandatory( ) )
+                && isFrenchBirthplaceIncomplete( dashboardIdentity, request ) )
+        {
+            hashErrors.putIfAbsent( Constants.ATTRIBUTE_DB_IDENTITY_BIRTHPLACE,
+                    I18nService.getLocalizedString( Constants.MESSAGE_ERROR_COMPLETE_IDENTITY_BIRTHPLACE_CODE, request.getLocale( ) ) );
+        }
+
         // Populate gender with list codes {0,1,2} instead of values
         String strGender = dashboardIdentity.getGender( ).getValue( );
 
@@ -395,6 +402,68 @@ public class DashboardIdentityService implements IDashBoardIdentityService
         return hashErrors;
     }
     
+    /**
+     * Checks that, for a birth in France, the city label and its INSEE code are both filled or both empty (presence only, not that they
+     * match). A birthplace left as stored, country included, is not blocked even if the stored identity already lacks one of them.
+     *
+     * @param dashboardIdentity
+     *            the identity being checked
+     * @param request
+     *            the request holding the submitted form
+     * @return true if the birth country is France, only one of the city label and the city code is filled and the user changed the birthplace
+     */
+    private boolean isFrenchBirthplaceIncomplete( DashboardIdentity dashboardIdentity, HttpServletRequest request )
+    {
+        String strBirthplace = request.getParameter( Constants.ATTRIBUTE_DB_IDENTITY_BIRTHPLACE );
+        String strBirthplaceCode = request.getParameter( Constants.ATTRIBUTE_DB_IDENTITY_BIRTHPLACE_CODE );
+        if ( strBirthplace == null || strBirthplaceCode == null
+                || DashboardIdentityUtils.isDashboardAttributeCertified( dashboardIdentity.getBirthplace( ) )
+                || DashboardIdentityUtils.isDashboardAttributeCertified( dashboardIdentity.getBirthplaceCode( ) ) )
+        {
+            return false;
+        }
+
+        String strBirthcountryCode = request.getParameter( Constants.ATTRIBUTE_DB_IDENTITY_BIRTHCOUNTRY_CODE );
+        if ( strBirthcountryCode == null && dashboardIdentity.getBirthcountryCode( ) != null )
+        {
+            strBirthcountryCode = dashboardIdentity.getBirthcountryCode( ).getValue( );
+        }
+
+        if ( !Constants.BIRTHCOUNTRY_CODE_FRANCE.equals( StringUtils.trim( strBirthcountryCode ) )
+                || StringUtils.isBlank( strBirthplace ) == StringUtils.isBlank( strBirthplaceCode ) )
+        {
+            return false;
+        }
+
+        // An identity stored with this inconsistency is not blocked as long as the user does not change its birthplace, country included
+        IdentityDto storedIdentity = _dashboardIdentityUtils.getIdentity( dashboardIdentity.getConnectionId( ) != null ? dashboardIdentity.getConnectionId( ).getValue( ) : null );
+        String strStoredBirthplace = getStoredAttributeValue( storedIdentity, Constants.PROPERTY_KEY_BIRTHPLACE );
+        String strStoredBirthplaceCode = getStoredAttributeValue( storedIdentity, Constants.PROPERTY_KEY_BIRTHPLACE_CODE );
+        String strStoredBirthcountryCode = getStoredAttributeValue( storedIdentity, Constants.PROPERTY_KEY_BIRTHCOUNTRY_CODE );
+        return !StringUtils.trimToEmpty( strBirthplace ).equals( strStoredBirthplace )
+                || !StringUtils.trimToEmpty( strBirthplaceCode ).equals( strStoredBirthplaceCode )
+                || !StringUtils.trimToEmpty( strBirthcountryCode ).equals( strStoredBirthcountryCode );
+    }
+
+    /**
+     * Gets the value of an attribute of an identity stored in the identity store.
+     *
+     * @param storedIdentity
+     *            the stored identity, or null
+     * @param strKey
+     *            the attribute key in the identity store
+     * @return the trimmed value, or an empty string if the identity or the attribute does not exist
+     */
+    private String getStoredAttributeValue( IdentityDto storedIdentity, String strKey )
+    {
+        if ( storedIdentity == null || storedIdentity.getAttributes( ) == null )
+        {
+            return StringUtils.EMPTY;
+        }
+        return storedIdentity.getAttributes( ).stream( ).filter( attribute -> strKey.equals( attribute.getKey( ) ) ).findFirst( )
+                .map( attribute -> StringUtils.trimToEmpty( attribute.getValue( ) ) ).orElse( StringUtils.EMPTY );
+    }
+
     /**
      * {@inheritDoc}
      */
